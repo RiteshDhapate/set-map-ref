@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FNB Table Seat Map Ref Editor</title>
+  <style>
+    :root {
+      --bg: #f5f6f8;
+      --card: #ffffff;
+      --border: #e1e4e8;
+      --text: #1f2328;
+      --muted: #656d76;
+      --accent: #0969da;
+      --accent-hover: #0550ae;
+      --success: #1a7f37;
+      --danger: #cf222e;
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      margin: 0;
+      padding: 24px;
+    }
+    h1 { margin: 0 0 8px; font-size: 22px; }
+    .subtitle { color: var(--muted); font-size: 13px; margin-bottom: 20px; }
+    .container { max-width: 1200px; margin: 0 auto; }
+    .config-bar, .search-bar {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px;
+      margin-bottom: 16px;
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      align-items: flex-end;
+    }
+    .field { display: flex; flex-direction: column; gap: 4px; flex: 1 1 200px; }
+    .field label { font-size: 12px; font-weight: 600; color: var(--muted); }
+    .field input, .field select {
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 14px;
+      font-family: inherit;
+    }
+    button {
+      padding: 8px 16px;
+      border: 1px solid var(--accent);
+      background: var(--accent);
+      color: white;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 500;
+    }
+    button:hover { background: var(--accent-hover); }
+    button.secondary {
+      background: white;
+      color: var(--text);
+      border-color: var(--border);
+    }
+    button.secondary:hover { background: #f5f6f8; }
+    button.danger {
+      background: white;
+      color: var(--danger);
+      border-color: var(--border);
+    }
+    .venue-info {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px 16px;
+      margin-bottom: 16px;
+      font-size: 14px;
+    }
+    .venue-info strong { margin-right: 6px; }
+    .venue-info .badge {
+      display: inline-block;
+      background: #ddf4ff;
+      color: #0969da;
+      padding: 2px 8px;
+      border-radius: 10px;
+      font-size: 12px;
+      margin-left: 6px;
+    }
+    .tables-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+      gap: 14px;
+    }
+    .table-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px;
+    }
+    .table-card h3 {
+      margin: 0 0 8px;
+      font-size: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .table-card .meta {
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+    .table-card pre {
+      background: #f6f8fa;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px;
+      font-size: 11px;
+      overflow-x: auto;
+      margin: 8px 0;
+      max-height: 150px;
+    }
+    .status-badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 10px;
+      font-size: 11px;
+      font-weight: 500;
+    }
+    .status-badge.active { background: #dcfce7; color: var(--success); }
+    .status-badge.inactive { background: #fee; color: var(--danger); }
+    .empty-state, .loading {
+      text-align: center;
+      padding: 40px;
+      color: var(--muted);
+      background: var(--card);
+      border: 1px dashed var(--border);
+      border-radius: 8px;
+    }
+    /* Modal */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.5);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+    }
+    .modal-overlay.open { display: flex; }
+    .modal {
+      background: var(--card);
+      border-radius: 10px;
+      padding: 24px;
+      max-width: 500px;
+      width: 90%;
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+    .modal h2 { margin: 0 0 16px; font-size: 18px; }
+    .modal .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .modal .form-grid .full { grid-column: 1 / -1; }
+    .modal-actions {
+      display: flex;
+      gap: 8px;
+      justify-content: flex-end;
+    }
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      background: var(--text);
+      color: white;
+      padding: 12px 18px;
+      border-radius: 6px;
+      font-size: 14px;
+      opacity: 0;
+      transform: translateY(20px);
+      transition: all 0.3s;
+      z-index: 200;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+    .toast.success { background: var(--success); }
+    .toast.error { background: var(--danger); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>FNB Table Seat Map Ref Editor</h1>
+    <p class="subtitle">Enter a venue name to load its tables and edit each table's <code>seat_map_ref</code>.</p>
+
+    <div class="config-bar">
+      <div class="field" style="flex: 2 1 400px;">
+        <label for="apiBase">API Base URL</label>
+        <input id="apiBase" type="text" value="https://guest-app-api.therufescent.com/api" />
+      </div>
+      <div class="field" style="flex: 2 1 400px;">
+        <label for="token">Auth Token</label>
+        <input id="token" type="text" placeholder="paste token header value" />
+      </div>
+    </div>
+
+    <div class="search-bar">
+      <div class="field" style="flex: 3 1 400px;">
+        <label for="venueName">Venue Name</label>
+        <input id="venueName" type="text" placeholder="e.g. Rufescent Cafe" />
+      </div>
+      <button onclick="loadTables()">Load Tables</button>
+    </div>
+
+    <div id="venueInfo"></div>
+    <div id="tablesContainer"></div>
+  </div>
+
+  <!-- Edit Modal -->
+  <div class="modal-overlay" id="modalOverlay">
+    <div class="modal">
+      <h2 id="modalTitle">Edit Seat Map Ref</h2>
+      <div class="form-grid">
+        <div class="field">
+          <label for="f_table_type">Table Type</label>
+          <input id="f_table_type" type="text" placeholder="2seater" />
+        </div>
+        <div class="field">
+          <label for="f_angle">Angle</label>
+          <input id="f_angle" type="number" step="any" />
+        </div>
+        <div class="field">
+          <label for="f_width">Width</label>
+          <input id="f_width" type="number" step="any" />
+        </div>
+        <div class="field">
+          <label for="f_height">Height</label>
+          <input id="f_height" type="number" step="any" />
+        </div>
+        <div class="field">
+          <label for="f_x_axis">X Axis</label>
+          <input id="f_x_axis" type="number" step="any" />
+        </div>
+        <div class="field">
+          <label for="f_y_axis">Y Axis</label>
+          <input id="f_y_axis" type="number" step="any" />
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button class="secondary" onclick="closeModal()">Cancel</button>
+        <button onclick="saveTable()">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    let currentTables = [];
+    let editingTableId = null;
+
+    // Persist config to localStorage
+    const apiBaseInput = document.getElementById("apiBase");
+    const tokenInput = document.getElementById("token");
+    const venueNameInput = document.getElementById("venueName");
+
+    apiBaseInput.value = localStorage.getItem("smr_api_base") || apiBaseInput.value;
+    tokenInput.value = localStorage.getItem("smr_token") || "";
+    venueNameInput.value = localStorage.getItem("smr_venue_name") || "";
+
+    apiBaseInput.addEventListener("change", () => localStorage.setItem("smr_api_base", apiBaseInput.value));
+    tokenInput.addEventListener("change", () => localStorage.setItem("smr_token", tokenInput.value));
+    venueNameInput.addEventListener("change", () => localStorage.setItem("smr_venue_name", venueNameInput.value));
+
+    venueNameInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") loadTables();
+    });
+
+    function showToast(message, type = "success") {
+      const toast = document.getElementById("toast");
+      toast.textContent = message;
+      toast.className = `toast show ${type}`;
+      setTimeout(() => toast.classList.remove("show"), 3000);
+    }
+
+    function escapeHtml(str) {
+      if (str == null) return "";
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+
+    async function loadTables() {
+      const apiBase = apiBaseInput.value.trim().replace(/\/$/, "");
+      const token = tokenInput.value.trim();
+      const venueName = venueNameInput.value.trim();
+
+      if (!token) return showToast("Auth token is required", "error");
+      if (!venueName) return showToast("Venue name is required", "error");
+
+      const container = document.getElementById("tablesContainer");
+      const venueInfo = document.getElementById("venueInfo");
+      container.innerHTML = `<div class="loading">Loading tables…</div>`;
+      venueInfo.innerHTML = "";
+
+      try {
+        const url = `${apiBase}/fnb_table/by_venue_name?venue_name=${encodeURIComponent(venueName)}`;
+        const res = await fetch(url, {
+          method: "GET",
+          headers: { "accept": "application/json", "token": token },
+        });
+
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({ detail: res.statusText }));
+          throw new Error(err.detail || `HTTP ${res.status}`);
+        }
+
+        const data = await res.json();
+        currentTables = data.tables || [];
+
+        venueInfo.innerHTML = `
+          <div class="venue-info">
+            <strong>Venue:</strong>${escapeHtml(data.venue.name)}
+            <span class="badge">${escapeHtml(data.venue.type || "—")}</span>
+            <span style="margin-left:12px;color:var(--muted)">${escapeHtml(data.venue.location || "")}</span>
+            <span style="margin-left:12px;color:var(--muted)">Tables: ${data.total}</span>
+          </div>
+        `;
+
+        renderTables();
+      } catch (err) {
+        container.innerHTML = `<div class="empty-state">Failed to load: ${escapeHtml(err.message)}</div>`;
+        showToast(err.message, "error");
+      }
+    }
+
+    function renderTables() {
+      const container = document.getElementById("tablesContainer");
+      if (!currentTables.length) {
+        container.innerHTML = `<div class="empty-state">No tables found for this venue.</div>`;
+        return;
+      }
+
+      container.innerHTML = `
+        <div class="tables-grid">
+          ${currentTables.map(renderCard).join("")}
+        </div>
+      `;
+    }
+
+    function renderCard(table) {
+      const statusClass = table.is_active ? "active" : "inactive";
+      const statusLabel = table.is_active ? "active" : "inactive";
+      const seatMap = table.seat_map_ref
+        ? JSON.stringify(table.seat_map_ref, null, 2)
+        : "(not set)";
+      return `
+        <div class="table-card">
+          <h3>
+            <span>${escapeHtml(table.table_number)}</span>
+            <span class="status-badge ${statusClass}">${statusLabel}</span>
+          </h3>
+          <div class="meta">
+            Seats: ${table.seats ?? "—"} · Location: ${escapeHtml(table.location || "—")}
+          </div>
+          <pre>${escapeHtml(seatMap)}</pre>
+          <button onclick="openEditModal('${table.id}')">Edit seat_map_ref</button>
+        </div>
+      `;
+    }
+
+    function openEditModal(tableId) {
+      const table = currentTables.find((t) => t.id === tableId);
+      if (!table) return;
+      editingTableId = tableId;
+
+      const ref = table.seat_map_ref || {};
+      document.getElementById("modalTitle").textContent = `Edit seat_map_ref · ${table.table_number}`;
+      document.getElementById("f_table_type").value = ref.table_type ?? "";
+      document.getElementById("f_angle").value = ref.angle ?? 0;
+      document.getElementById("f_width").value = ref.width ?? 0;
+      document.getElementById("f_height").value = ref.height ?? 0;
+      document.getElementById("f_x_axis").value = ref.x_axis ?? 0;
+      document.getElementById("f_y_axis").value = ref.y_axis ?? 0;
+
+      document.getElementById("modalOverlay").classList.add("open");
+    }
+
+    function closeModal() {
+      document.getElementById("modalOverlay").classList.remove("open");
+      editingTableId = null;
+    }
+
+    async function saveTable() {
+      if (!editingTableId) return;
+
+      const apiBase = apiBaseInput.value.trim().replace(/\/$/, "");
+      const token = tokenInput.value.trim();
+
+      const payload = {
+        seat_map_ref: {
+          angle: parseFloat(document.getElementById("f_angle").value) || 0,
+          width: parseFloat(document.getElementById("f_width").value) || 0,
+          height: parseFloat(document.getElementById("f_height").value) || 0,
+          x_axis: parseFloat(document.getElementById("f_x_axis").value) || 0,
+          y_axis: parseFloat(document.getElementById("f_y_axis").value) || 0,
+          table_type: document.getElementById("f_table_type").value.trim(),
+        },
+      };
+
+      try {
+        const url = `${apiBase}/fnb_table/${editingTableId}`;
+        const res = await fetch(url, {
+          method: "PATCH",
+          headers: {
+            "accept": "application/json",
+            "Content-Type": "application/json",
+            "token": token,
+          },
+          body: JSON.stringify(payload),
+        });
+
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({ detail: res.statusText }));
+          throw new Error(err.detail || `HTTP ${res.status}`);
+        }
+
+        const data = await res.json();
+        const updated = data.fnb_table;
+
+        const idx = currentTables.findIndex((t) => t.id === editingTableId);
+        if (idx !== -1) {
+          currentTables[idx] = { ...currentTables[idx], ...updated, id: editingTableId };
+          renderTables();
+        }
+
+        closeModal();
+        showToast("seat_map_ref updated successfully", "success");
+      } catch (err) {
+        showToast(`Save failed: ${err.message}`, "error");
+      }
+    }
+
+    document.getElementById("modalOverlay").addEventListener("click", (e) => {
+      if (e.target.id === "modalOverlay") closeModal();
+    });
+  </script>
+</body>
+</html>
